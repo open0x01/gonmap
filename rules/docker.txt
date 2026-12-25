@@ -1,0 +1,15 @@
+# nmap 自带的 docker 规则太严格了，很多卡在了 Header 的位置, 加一个宽松的规则
+Probe TCP docker-Get-1.0 q|GET /version HTTP/1.0\r\n\r\n|
+rarity 3
+ports 2375,2379,2380
+sslports 2376
+
+# Ordering doesn't matter, we'd like to at least grab ApiVersion and Version
+match docker m|^HTTP/1\.0 200 OK\r\n.*Server: Docker.*\r\n\r\n{.*\"ApiVersion\":\"([^"]+)\",.*\"Version\":\"([^"]+)\"|s p/Docker remote API/ v/$2/ i/API $1/ cpe:/a:docker:docker:$2/
+match docker m|^HTTP/1\.0 200 OK\r\n.*Server: Docker.*\r\n\r\n{.*\"Version\":\"([^"]+)\",.*\"ApiVersion\":\"([^"]+)\"|s p/Docker remote API/ v/$1/ i/API $2/ cpe:/a:docker:docker:$1/
+match docker m|^HTTP/1\.0 200 OK\r\n.*Server: Docker.*\r\n\r\n{.*\"ApiVersion\":\"([^"]+)\",.*\"KernelVersion\":\"([^"]+)\",.*\"Os\":\"([^"]+)\",.*\"Version\":\"([^"]+)\"| p/Docker remote API/s v/$4/ i/API $1; KernelVersion $2/ o/$3/ cpe:/a:docker:docker:$4/
+match docker m|^HTTP/1\.0 200 OK\r\n.*Server: Docker.*\r\n\r\n{.*\"Version\":\"([^"]+)\",.*\"ApiVersion\":\"([^"]+)\",.*\"Os\":\"([^"]+)\",.*\"KernelVersion\":\"([^"]+)\"| p/Docker remote API/s v/$1/ i/API $2; KernelVersion $4/ o/$3/ cpe:/a:docker:docker:$1/
+
+# API spec only lists Version, GoVersion, ApiVersion (in API >= 1.12), and GitCommit.
+# Assuming the above matches will get ApiVersion if it's present, this one can report ApiVersion <= 1.11
+match docker m|^HTTP/1\.0 200 OK\r\n.*Server: Docker.*\r\n\r\n{.*\"Version\":\"([^"]+)\"|s p/Docker remote API/ v/$1/ i/API 1.11 or older/ cpe:/a:docker:docker:$1/
